@@ -1,0 +1,11 @@
+# GPU runs only. Offline replay uses the Python 3.12 standard library.
+--extra-index-url https://download.pytorch.org/whl/cu128
+torch==2.8.0+cu128
+transformers==4.56.2
+peft==0.17.1
+accelerate==1.10.1
+safetensors==0.8.0
+numpy==2.3.2
+requests==2.31.0
+tokenizers==0.22.2
+huggingface_hub==0.36.2

@@ -1,0 +1,5 @@
+* text=auto eol=lf
+*.json -text
+*.jsonl -text
+*.xz binary
+*.pdf binary

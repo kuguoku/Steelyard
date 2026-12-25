@@ -1,0 +1,73 @@
+{
+  "platform": "Linux-5.15.0-94-generic-x86_64-with-glibc2.35",
+  "python": "3.12.3 | packaged by Anaconda, Inc. | (main, May  6 2024, 19:46:43) [GCC 11.2.0]",
+  "packages": {
+    "torch": "2.8.0+cu128",
+    "transformers": "4.56.2",
+    "peft": "0.17.1",
+    "accelerate": "1.10.1",
+    "safetensors": "0.8.0",
+    "numpy": "2.3.2",
+    "requests": "2.31.0",
+    "bitsandbytes": "0.47.0",
+    "tokenizers": "0.22.2",
+    "trl": null,
+    "huggingface_hub": "0.36.2"
+  },
+  "base": "Qwen/Qwen3-4B",
+  "model_files": {
+    "merges.txt": 1671853,
+    "model.safetensors.index.json": 32819,
+    "README.md": 16857,
+    "LICENSE": 11343,
+    "tokenizer.json": 11422654,
+    "tokenizer_config.json": 9732,
+    "config.json": 726,
+    "generation_config.json": 239,
+    "configuration.json": 73,
+    "model-00003-of-00003.safetensors": 99630640,
+    "vocab.json": 2776833,
+    "model-00002-of-00003.safetensors": 3987450520,
+    "model-00001-of-00003.safetensors": 3957900840
+  },
+  "config_sha256": "8ba006f74fecfaaeb392872a60f4a480e7ec9860153d2e1b769ec81f9a147f8a",
+  "gpu": "NVIDIA RTX 5090 (one GPU, BF16)",
+  "base_revision": "The upstream revision was not recorded. config_sha256 covers the base config.json only.",
+  "dates_note": "UTC+08. Dates from the training logs and original verdict caches. Provider-side revisions were not recorded.",
+  "judges": {
+    "selection": {
+      "api_id": "deepseek-v4-pro",
+      "date": "2026-12-13"
+    },
+    "training_and_validation": {
+      "api_id": "deepseek-v4-pro",
+      "dates": [
+        "2026-12-13",
+        "2026-12-14"
+      ]
+    },
+    "external": {
+      "api_id": "gpt-6.3-astra",
+      "date": "2026-12-14"
+    }
+  },
+  "checkpoints": {
+    "CPT 100": {
+      "adapter_sha256": "2c952dd95e38527f0a5e83641aaa0d7208e35780cae01bc88969c1d7a285625d"
+    },
+    "CPT+SFT 181": {
+      "adapter_sha256": "e2e7d45d84dfdd8277cadc14b5c4d9dfef9ea64460170dd1947dae7b7270815b"
+    },
+    "SFT 181": {
+      "adapter_sha256": "2cfe2a2fb4da01f0c85ce62858bd07fbae6e8fe782387221f30cccc13e05dd11"
+    },
+    "SFT 362": {
+      "adapter_sha256": "452c186c310d900be5cf4e37bf6c704cabc27eb2d6a9eb96439c2bba79ef8ed9"
+    },
+    "ArenaRL 50": {
+      "adapter_sha256": "cb6f06e3b60d44e45fd2664750b44ddcfa5330a75428176f2593d2fbc04354cf"
+    }
+  },
+  "checkpoint_file": "adapter_model.safetensors",
+  "experiment_code_revision": "a990ff4ab7a867ee19732f74f55bcbb058b02f0a"
+}
