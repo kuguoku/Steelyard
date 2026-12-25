@@ -38,7 +38,7 @@ sft=(--input data/ready/sft_v2.jsonl data/ready/sft_agent.jsonl --lr 5e-5 --leng
 python -m steelyard.train sft "${sft[@]}" --out "$r/sft" --steps 362
 ```
 
-The validation round robin also uses a continued pretraining (CPT) branch. The selected SFT model starts directly from Qwen3-4B.
+The validation round robin and the external test both include a continued pretraining (CPT) branch. The selected SFT model starts directly from Qwen3-4B.
 
 ```bash
 python -m steelyard.train cpt --input data/ready/cpt.jsonl data/ready/cpt_analyst.jsonl --broker-share 0.125 --out "$r/cpt" --steps 100 --accum 8 --length 2048 --lr 5e-5 --save-every 25 --judge deepseek-v4-pro --no-quant
@@ -61,5 +61,6 @@ Generate reviews on the fixed external split with greedy decoding. These command
 test_args=(--split external --history --no-quant --length 6144 --generation 1024 --tool-steps 4)
 python -m steelyard.evaluate "${test_args[@]}" --out runs/base.json
 python -m steelyard.evaluate "${test_args[@]}" --adapter "$r/sft/step-362" --out runs/sft.json
+python -m steelyard.evaluate "${test_args[@]}" --adapter "$r/cpt_sft/step-181" --out runs/cpt_sft.json
 python -m steelyard.evaluate "${test_args[@]}" --adapter "${a}_pass50/step-50" --out runs/arena.json
 ```

@@ -61,6 +61,24 @@ def _check_rebuilt(records, quality):
             raise ValueError('Local index differs from the filing manifest or audit: '+ident)
 
 
+def training_firms():
+    """Verify both public lists and count firms shared by the branches only once."""
+    firms = set()
+    for name, count, expected in (
+        ('train_firms.json', 303, 'e21c37e7f4013a794e572350e3d3cd8828b6231c4672db5ad6c03d3f645155b5'),
+        ('cpt_firms.json', 300, '74e530bc22f1e70d41d4edd96f9cf68c0a8545bb0b70077dfe543926455e4757'),
+    ):
+        codes = read(DATA / name)
+        if (not isinstance(codes, list) or len(codes) != count
+                or any(not isinstance(c, str) or len(c) != 6 or not c.isdigit() for c in codes)
+                or digest(''.join(sorted(codes))) != expected):
+            raise ValueError('Invalid training firm list: ' + name)
+        firms.update(codes)
+    if len(firms) != 344:
+        raise ValueError('Unexpected training firm count')
+    return firms
+
+
 def ensure_external():
     """Verify either the full archive or an index rebuilt from the 150 original PDFs."""
     from .devset import load_cases
@@ -72,14 +90,10 @@ def ensure_external():
     else:
         if not EXTERNAL_DB.is_file():
             raise FileNotFoundError('Run python -m steelyard.history then python -m steelyard.corpus external')
-        codes = read(DATA/'train_firms.json')
-        # SHA-256 of the 303 sorted, fixed-width firm IDs in SFT and ArenaRL.
-        if (not isinstance(codes, list) or len(codes) != 303
-                or any(not isinstance(c, str) or len(c) != 6 or not c.isdigit() for c in codes)
-                or digest(''.join(sorted(codes))) != 'e21c37e7f4013a794e572350e3d3cd8828b6231c4672db5ad6c03d3f645155b5'
-                or forbidden.intersection(codes)):
-            raise ValueError('Invalid or overlapping training and validation firm lists')
-        forbidden.update(codes)
+        train = training_firms()
+        if not forbidden.isdisjoint(train):
+            raise ValueError('Overlapping training and validation firm lists')
+        forbidden.update(train)
     records = list(stream(DATA/'history/reports.jsonl'))
     cases = _external_order(records, forbidden)
     check_database(EXTERNAL_DB,'external',150)

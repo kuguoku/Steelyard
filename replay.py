@@ -13,7 +13,7 @@ sys.dont_write_bytecode = True
 from steelyard import arena_eval, grpo_v2, start_selection
 from steelyard.base import digest, dump, read, stream
 from steelyard.eval_metrics import score_report
-from steelyard.evaluate import _external_order
+from steelyard.evaluate import _external_order, training_firms
 from steelyard.pairs import load_pairs
 
 ROOT = Path(__file__).resolve().parent
@@ -21,7 +21,7 @@ VALID = ROOT / 'results/validation'
 TEST = ROOT / 'results/test'
 TRAIN = ROOT / 'results/training'
 JUDGES = read(ROOT / 'environment.json')['judges']
-NAMES = {'base': 'Base', 'sft': 'SFT', 'arena': 'ArenaRL'}
+NAMES = {'base': 'Base', 'sft': 'SFT', 'cpt_sft': 'CPT+SFT', 'arena': 'ArenaRL'}
 
 
 def check(ok, message):
@@ -37,9 +37,9 @@ def wlt(diffs):
 
 def check_inputs():
     """Check disjoint firms and compare the exact starting input across all models."""
-    train = set(read(ROOT/'data/train_firms.json'))
+    train = training_firms()
     val = {case['code'] for case in read(ROOT/'data/validation/manifest.json')['cases']}
-    check(len(train) == 303 and len(val) == 12 and train.isdisjoint(val), 'Training/validation split')
+    check(len(val) == 12 and val.isdisjoint(train), 'Training/validation split')
     roster = _external_order(stream(ROOT/'data/history/reports.jsonl'), train | val)
     cases = list(stream(ROOT/'data/test.jsonl'))
     question = read(ROOT/'config.json')['external']['question']
@@ -57,7 +57,7 @@ def check_inputs():
             evidence = case['initial_input'] + ''.join('\n'+s['result'] for s in t['trace'])
             check(row['doc_id'] == case['doc_id'] and evidence == t['evidence'],
                   name + ': input or tool observations changed')
-    print('Verified disjoint firms and identical test inputs for all three models.')
+    print('Verified disjoint firms and identical test inputs for all four models.')
 
 
 def duel(folder, left, right, view=None):
@@ -149,6 +149,17 @@ def rounded(x):
     return str(x.quantize(Decimal('0.001'), rounding=ROUND_HALF_UP))
 
 
+def judge_cost(usage):
+    """Estimated USD per external judgment using the recorded rates per million tokens."""
+    details = usage['input_tokens_details']
+    write = details['cache_write_tokens_details']
+    short, long = write['ttl_30m_tokens'], write['ttl_12h_tokens']
+    cached = details['cached_tokens']
+    fresh = usage['input_tokens'] - cached - short - long
+    check(fresh >= 0 and short + long == details['cache_write_tokens'], 'Invalid token usage')
+    return (8*fresh + Decimal('0.4')*cached + 10*short + 20*long + 40*usage['output_tokens']) / 1_000_000
+
+
 def trace_stats(model, trajectories):
     delivered = set()
     valid = calls = repeats = product = 0
@@ -178,11 +189,14 @@ def external():
     subset = {}
     print('\nTable 2 | First vs second | View | W/L/T | First mean | Second mean | Difference')
     by_axis = {}
-    for a, b in [('arena','base'), ('sft','base'), ('arena','sft')]:
+    costs = []
+    cpt_gaps = {}
+    for a, b in [('arena','base'), ('sft','base'), ('cpt_sft','sft'), ('arena','sft')]:
         for view in ['full','text']:
             # The original Base/SFT fixture presents Base first. Table 2 presents SFT first.
-            flipped = a == 'sft'
+            flipped = (a, b) == ('sft','base')
             report, raw = duel(TEST, b, a, view) if flipped else duel(TEST, a, b, view)
+            costs.extend(judge_cost(row['usage']) for row in raw)
             rows = report['rows']
             first, second = ('right','left') if flipped else ('left','right')
             ma, mb = (avg(r[k] for r in rows) for k in (first, second))
@@ -194,13 +208,20 @@ def external():
                 if view == 'text':
                     same_text_view = {doc:d[doc] for doc in shared}
             if view == 'full' and (a,b) != ('arena','base'):
-                axes = ('framework','tool_usage','coverage','relevance','accuracy','depth','clarity')
                 def deltas(field):
                     for i in range(0,len(raw),2):
                         f, r = raw[i]['result'], raw[i+1]['result']
                         gap = f['A'][field]-f['B'][field]+r['B'][field]-r['A'][field]
-                        yield round(-gap if flipped else gap, 5)
-                by_axis[pair] = {k:wlt(deltas(k)) for k in axes}
+                        yield round((-gap if flipped else gap) / 2, 5)
+                if (a,b) == ('cpt_sft','sft'):
+                    # Raw rubric scores precede the judge's per-order composite rounding.
+                    cpt_gaps = {k:avg(deltas(k)) for k in ('overall_p','overall_a')}
+                else:
+                    axes = ('framework','tool_usage','coverage','relevance','accuracy','depth','clarity')
+                    by_axis[pair] = {k:wlt(deltas(k)) for k in axes}
+    print(f'External judge cost at recorded rates: {len(costs)} judgments, estimated USD {sum(costs):.2f}')
+    print('CPT+SFT vs SFT | Full trajectory, raw mean differences | '
+          f"process {cpt_gaps['overall_p']:+.3f} | writing {cpt_gaps['overall_a']:+.3f}")
     print('\nBoth delivered:',len(complete),'| ArenaRL vs SFT mean differences:',subset)
     print('Identical tool traces:',len(shared),'| ArenaRL vs SFT, text:',wlt(same_text_view.values()),
           '| Both delivered:',wlt(same_text_view[doc] for doc in shared & complete))
